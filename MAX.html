@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حساب نسبة التحسن لأنشطة الهلال الأحمر</title>
+
+    <!-- تحميل خط Cairo من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- تحميل مكتبة Tailwind CSS للتنسيق المتجاوب -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- تحميل مكتبة SheetJS لتصدير ملفات Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                            800: '#9f1239',
+                            900: '#881337',
+                            950: '#4c0519',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        html, body {
+            max-width: 100%;
+            overflow-x: clip;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff1f2 100%);
+            color: #1e293b;
+            -webkit-tap-highlight-color: rgba(225, 29, 72, 0.14);
+        }
+
+        /* إزالة أسهم الزيادة والنقصان الافتراضية في حقول الأرقام */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        input[type=number] {
+            -moz-appearance: textfield;
+            font-size: 16px; /* منع التكبير التلقائي في متصفحات الموبايل */
+        }
+
+        @media (min-width: 640px) {
+            input[type=number] {
+                font-size: 0.95rem;
+            }
+        }
+
+        /* شريط التمرير للتبويبات */
+        .tabs-scroll {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+        }
+
+        .tabs-scroll::-webkit-scrollbar {
+            height: 5px;
+        }
+
+        .tabs-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .tabs-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+
+        .score-input:focus {
+            box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+        }
+
+        /* تنسيق الطباعة على ورق A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm;
+            }
+
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                font-size: 11pt !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+
+            tr {
+                page-break-inside: avoid;
+            }
+
+            th, td {
+                border: 1px solid #334155 !important;
+                padding: 4px 6px !important;
+                font-size: 10pt !important;
+            }
+
+            th {
+                background-color: #881337 !important;
+                color: #ffffff !important;
+            }
+
+            tfoot td {
+                background-color: #ffe4e6 !important;
+                font-weight: bold !important;
+            }
+
+            input {
+                border: none !important;
+                background: transparent !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                color: #000000 !important;
+                font-weight: 600 !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-primary-200 selection:text-primary-950">
+
+    <!-- الشريط العلوي -->
+    <header class="bg-gradient-to-l from-rose-950 via-red-800 to-rose-600 text-white shadow-xl border-b-2 border-rose-300/40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex items-center justify-between gap-3">
+            <h1 class="text-base sm:text-2xl font-extrabold tracking-wide text-white drop-shadow-sm truncate">
+                حساب نسبة التحسن لأنشطة الهلال الأحمر
+            </h1>
+        </div>
+    </header>
+
+    <!-- شريط التبويبات -->
+    <nav class="bg-rose-50/90 backdrop-blur-md border-b border-rose-200/80 sticky top-0 z-20 shadow-2xs no-print">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div id="tabsContainer" class="flex items-center gap-2 overflow-x-auto tabs-scroll py-3"></div>
+        </div>
+    </nav>
+
+    <!-- منطقة التنبيهات -->
+    <div id="toastContainer" class="fixed bottom-16 sm:bottom-5 left-3 right-3 sm:right-auto sm:left-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- شارة الحقوق المحفوظة -->
+    <div class="fixed bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 z-40 pointer-events-none select-none no-print max-w-[calc(100vw-1.25rem)]">
+        <div class="bg-rose-950/95 backdrop-blur-md text-rose-50 border border-rose-400/35 shadow-lg px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-semibold flex items-center gap-1.5 truncate">
+            <span class="text-rose-300 font-bold">©</span>
+            <span>جميع الحقوق محفوظة</span>
+            <span class="text-rose-400/60">|</span>
+            <span class="text-white font-bold tracking-wide" dir="ltr">Sarhad B Yaqo</span>
+        </div>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-8 pb-16 sm:pb-10 overflow-x-clip">
+        <div class="bg-white rounded-2xl sm:rounded-3xl shadow-xl shadow-rose-950/5 border border-rose-100 p-3 sm:p-8 print-container">
+
+            <!-- شريط التحكم والدرجة القصوى -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 pb-4 sm:pb-5 mb-5 sm:mb-6 border-b border-slate-100">
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 no-print w-full lg:w-auto">
+                    <button type="button" onclick="addRow()" class="bg-primary-800 hover:bg-primary-900 active:scale-95 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-3 sm:py-2.5 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation">
+                        <span class="w-5 h-5 rounded-md bg-white/15 flex items-center justify-center shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-rose-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                        </span>
+                        <span>إضافة صف</span>
+                    </button>
+
+                    <button type="button" onclick="openResetModal()" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border border-rose-200/80 text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-3 sm:py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation">
+                        <span class="w-5 h-5 rounded-md bg-rose-200/60 flex items-center justify-center shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-rose-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </span>
+                        <span>مسح بيانات النشاط</span>
+                    </button>
+
+                    <button type="button" onclick="openFactoryResetModal()" class="col-span-2 sm:col-span-1 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-900 border border-amber-200/90 text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-3 sm:py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation">
+                        <span class="w-5 h-5 rounded-md bg-amber-200/70 flex items-center justify-center shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-amber-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </span>
+                        <span>إعادة الوضع الافتراضي</span>
+                    </button>
+                </div>
+
+                <!-- بطاقات الدرجة القصوى وعدد المشاركين -->
+                <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 text-xs sm:text-sm lg:mr-auto w-full lg:w-auto">
+                    <div class="flex items-center justify-between sm:justify-start gap-2.5 bg-gradient-to-l from-rose-50 to-primary-50/80 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border border-primary-200/80">
+                        <label for="maxScoreInput" class="font-bold text-primary-900 cursor-pointer flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-primary-600 shrink-0"></span>
+                            <span>الدرجة القصوى المعتمدة:</span>
+                            <span id="maxScoreBadgeValue" dir="ltr" class="font-mono text-[11px] font-extrabold bg-primary-900 text-rose-100 px-2 py-0.5 rounded-md border border-primary-700">100</span>
+                        </label>
+                        <input type="number"
+                               id="maxScoreInput"
+                               inputmode="decimal"
+                               step="any"
+                               min="1"
+                               oninput="handleMaxScoreChange(this)"
+                               class="score-input w-20 text-center font-extrabold text-primary-950 bg-white px-2 py-1 sm:py-0.5 rounded-lg border border-primary-300 focus:border-primary-600 outline-none transition-all">
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-start gap-2.5 bg-slate-50 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border border-slate-200/90 no-print">
+                        <span class="font-semibold text-slate-600 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span>المشاركون المكتملة بياناتهم:</span>
+                        </span>
+                        <span id="completedCountBadge" class="font-extrabold text-primary-950 bg-white border border-slate-200 px-2.5 py-0.5 rounded-lg">0 / 10</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط تعديل المعادلة بأسلوب الإكسل -->
+            <div class="mb-6 bg-slate-50/90 border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+                <div class="flex items-start sm:items-center gap-2.5 shrink-0">
+                    <div class="w-9 h-9 bg-primary-100 text-primary-900 rounded-xl border border-primary-200/80 flex items-center justify-center shrink-0 font-mono font-extrabold text-sm">
+                        ƒx
+                    </div>
+                    <div>
+                        <label for="formulaInput" class="block text-xs sm:text-sm font-bold text-primary-950 cursor-pointer">
+                            معادلة حساب نسبة التحسن لهذا النشاط:
+                        </label>
+                        <span class="text-[11px] text-slate-500">
+                            أسلوب الإكسل: اكتب المعادلة مثل <strong class="text-primary-800 font-mono" dir="ltr">=(D2-C2)/(<span id="formulaHintMax">100</span>-C2)</strong> أو باستخدام <strong class="text-primary-800 font-mono">C</strong> و <strong class="text-primary-800 font-mono">D</strong>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-grow lg:max-w-xl">
+                    <input type="text"
+                           id="formulaInput"
+                           dir="ltr"
+                           oninput="handleFormulaChange(this)"
+                           placeholder="=(D2-C2)/(100-C2)"
+                           class="score-input w-full text-left font-mono text-sm font-bold text-primary-950 bg-white border border-slate-300 focus:border-primary-600 rounded-xl px-3.5 py-2.5 sm:py-2 outline-none transition-all">
+                    <button type="button"
+                            onclick="resetFormulaToDefault()"
+                            class="w-full sm:w-auto shrink-0 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-300 text-xs font-bold px-4 py-2.5 sm:py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                        </svg>
+                        <span>افتراضي</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="formulaErrorMsg" class="hidden -mt-4 mb-5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2 rounded-xl no-print"></div>
+
+            <!-- جدول البيانات -->
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 shadow-2xs" style="-webkit-overflow-scrolling: touch;">
+                <table class="w-full text-center border-collapse">
+                    <thead>
+                        <tr class="bg-gradient-to-l from-primary-950 via-primary-900 to-primary-800 text-white text-xs sm:text-sm font-bold">
+                            <th class="py-3.5 px-2.5 sm:px-3 border-l border-primary-800/80 w-12 sm:w-16">الرقم</th>
+                            <th class="py-3.5 px-3 sm:px-4 border-l border-primary-800/80 min-w-[165px] sm:min-w-[200px] text-right">الاسم أو الرمز</th>
+                            <th class="py-3.5 px-2.5 sm:px-3 border-l border-primary-800/80 w-28 sm:w-40">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <span>النتيجة القبلية</span>
+                                    <span dir="ltr" class="font-mono text-[11px] font-extrabold bg-rose-400/20 text-rose-100 border border-rose-300/40 px-1.5 py-0.5 rounded-md">C</span>
+                                </div>
+                            </th>
+                            <th class="py-3.5 px-2.5 sm:px-3 border-l border-primary-800/80 w-28 sm:w-40">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <span>النتيجة البعدية</span>
+                                    <span dir="ltr" class="font-mono text-[11px] font-extrabold bg-sky-400/20 text-sky-200 border border-sky-300/40 px-1.5 py-0.5 rounded-md">D</span>
+                                </div>
+                            </th>
+                            <th class="py-3.5 px-2.5 sm:px-3 border-l border-primary-800/80 w-28 sm:w-40">نسبة التحسن</th>
+                            <th class="py-3.5 px-2 w-12 sm:w-14 no-print">حذف</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="text-sm divide-y divide-slate-200/80"></tbody>
+                    <tfoot>
+                        <tr class="bg-gradient-to-l from-rose-50/80 to-slate-100 text-primary-950 font-extrabold text-sm sm:text-base border-t-2 border-primary-800">
+                            <td colspan="2" class="py-4 px-5 border-l border-slate-200 text-center">المجموع / <span dir="ltr">AVERAGE</span></td>
+                            <td id="totalPreCell" class="py-4 px-3 border-l border-slate-200 text-primary-900 text-base sm:text-lg">0</td>
+                            <td id="totalPostCell" class="py-4 px-3 border-l border-slate-200 text-primary-900 text-base sm:text-lg">0</td>
+                            <td id="avgImprovementCell" class="py-4 px-3 border-l border-slate-200 text-emerald-800 bg-emerald-100/60 text-base sm:text-lg">—</td>
+                            <td class="no-print"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- نافذة تأكيد مسح بيانات النشاط -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+            <h3 class="text-lg font-bold text-slate-900 mb-2">تأكيد مسح بيانات النشاط</h3>
+            <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                هل أنت متأكد من مسح جميع البيانات في تبويب <strong id="resetSheetName" class="text-primary-900"></strong> وإعادته إلى حالته الافتراضية؟
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">إلغاء</button>
+                <button type="button" onclick="confirmResetCurrentSheet()" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">نعم، امسح البيانات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد إعادة الوضع الافتراضي الشامل -->
+    <div id="factoryResetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+            <h3 class="text-lg font-bold text-slate-900 mb-2">إعادة الوضع الافتراضي الكامل</h3>
+            <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                هل أنت متأكد من إعادة <strong>جميع الأنشطة السبعة</strong> إلى إعداداتها الافتراضية الأصلية؟
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeFactoryResetModal()" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">إلغاء</button>
+                <button type="button" onclick="confirmFactoryReset()" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 transition cursor-pointer">نعم، أعد الوضع الافتراضي</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // تعريف الأنشطة السبعة ودرجاتها القصوى الافتراضية
+        const SHEETS_CONFIG = [
+            { id: 'awareness', tabName: 'لقاءات التوعية الارشادية', defaultRows: 10, maxScore: 100 },
+            { id: 'caregivers', tabName: 'مقدمي الرعاية', defaultRows: 10, maxScore: 116 },
+            { id: 'recreation_young', tabName: 'الانشطة الترفيهية للاصغار', defaultRows: 10, maxScore: 6 },
+            { id: 'recreation_older', tabName: 'الانشطة الترفيعيه للكبار', defaultRows: 10, maxScore: 5 },
+            { id: 'life_skills', tabName: 'مهارات الحياة', defaultRows: 10, maxScore: 129 },
+            { id: 'guided_child', tabName: 'دليل الطفل الموجه', defaultRows: 10, maxScore: 100 },
+            { id: 'pfa', tabName: 'اسعاف النفسي الاولي', defaultRows: 10, maxScore: 16 }
+        ];
+
+        const STORAGE_KEY = 'red_crescent_improvement_clean_v1';
+        let activeTabId = SHEETS_CONFIG[0].id;
+        let appData = {};
+        let lastToastTime = 0;
+
+        // إنشاء حالة افتراضية لنشاط معين
+        function createDefaultSheetData(config) {
+            const rows = Array.from({ length: config.defaultRows }, () => ({
+                name: '',
+                pre: '',
+                post: ''
+            }));
+            return {
+                maxScore: config.maxScore,
+                formula: `=(D2-C2)/(${config.maxScore}-C2)`,
+                rows
+            };
+        }
+
+        // تحميل الحالة من التخزين المحلي
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    appData = JSON.parse(saved);
+                }
+            } catch (err) {
+                console.error('تعذر قراءة البيانات المحفوظة:', err);
+                appData = {};
+            }
+
+            SHEETS_CONFIG.forEach(cfg => {
+                if (!appData[cfg.id] || !Array.isArray(appData[cfg.id].rows)) {
+                    appData[cfg.id] = createDefaultSheetData(cfg);
+                    return;
+                }
+
+                const maxScore = (typeof appData[cfg.id].maxScore === 'number' && appData[cfg.id].maxScore > 0)
+                    ? appData[cfg.id].maxScore
+                    : cfg.maxScore;
+
+                appData[cfg.id].maxScore = maxScore;
+
+                const rawFormula = (typeof appData[cfg.id].formula === 'string' && appData[cfg.id].formula.trim())
+                    ? appData[cfg.id].formula.trim()
+                    : `=(D2-C2)/(${maxScore}-C2)`;
+
+                appData[cfg.id].formula = rawFormula.replace(/\bMAX\b/gi, String(maxScore));
+            });
+        }
+
+        // حفظ الحالة تلقائياً
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (err) {
+                console.error('تعذر حفظ البيانات:', err);
+            }
+        }
+
+        // استرجاع الدرجة القصوى للنشاط
+        function getSheetMaxScore(tabId = activeTabId) {
+            const cfg = SHEETS_CONFIG.find(c => c.id === tabId);
+            const state = appData[tabId];
+            return (state && typeof state.maxScore === 'number' && state.maxScore > 0)
+                ? state.maxScore
+                : cfg.maxScore;
+        }
+
+        // استرجاع المعادلة للنشاط مستبدلاً أي MAX بالرقم الفعلي
+        function getSheetFormula(tabId = activeTabId) {
+            const maxScore = getSheetMaxScore(tabId);
+            const state = appData[tabId];
+            const raw = (state && typeof state.formula === 'string' && state.formula.trim())
+                ? state.formula.trim()
+                : `=(D2-C2)/(${maxScore}-C2)`;
+            return raw.replace(/\bMAX\b/gi, String(maxScore));
+        }
+
+        // إظهار إشعار مختصر
+        function showToast(message, type = 'warning') {
+            const now = Date.now();
+            if (now - lastToastTime < 1400) return;
+            lastToastTime = now;
+
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgMap = {
+                error: 'bg-rose-700',
+                success: 'bg-emerald-700',
+                warning: 'bg-amber-600'
+            };
+
+            toast.className = `${bgMap[type] || bgMap.warning} text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-lg transition-all duration-300`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        // تقييم المعادلة بأسلوب الإكسل للصف الحالي
+        function evaluateFormula(formulaStr, pre, post, maxScore, rowNumber = 2) {
+            let expr = String(formulaStr || `=(D2-C2)/(${maxScore}-C2)`).trim();
+            if (expr.startsWith('=')) {
+                expr = expr.slice(1).trim();
+            }
+            if (!expr) return null;
+
+            expr = expr
+                .replace(/\bMAX\b/gi, String(maxScore))
+                .replace(new RegExp(`\\bC${rowNumber}\\b`, 'gi'), 'C')
+                .replace(new RegExp(`\\bD${rowNumber}\\b`, 'gi'), 'D')
+                .replace(/\bC\d+\b/gi, 'C')
+                .replace(/\bD\d+\b/gi, 'D');
+
+            const sanitized = expr.replace(/\b(C|D)\b/gi, '');
+            if (!/^[0-9+\-*/().\s?:<>=!&|]+$/.test(sanitized)) {
+                throw new Error('صيغة معادلة غير صالحة');
+            }
+
+            const normalized = expr.replace(/\s+/g, '').toUpperCase();
+            const standardExpr = `(D-C)/(${maxScore}-C)`.replace(/\s+/g, '');
+            if (normalized === standardExpr && pre >= maxScore) {
+                return post >= maxScore ? 1.0 : 0.0;
+            }
+
+            const calc = new Function('C', 'D', `"use strict"; return (${expr});`);
+            const result = calc(pre, post);
+
+            if (typeof result !== 'number' || Number.isNaN(result) || !Number.isFinite(result)) {
+                if (pre >= maxScore) {
+                    return post >= maxScore ? 1.0 : 0.0;
+                }
+                return null;
+            }
+            return result;
+        }
+
+        // حساب نسبة التحسن لصف معين
+        function calculateImprovement(preVal, postVal, maxScore, formulaStr = null, rowNumber = 2) {
+            if (preVal === '' || preVal === null || preVal === undefined ||
+                postVal === '' || postVal === null || postVal === undefined) {
+                return null;
+            }
+
+            const pre = parseFloat(preVal);
+            const post = parseFloat(postVal);
+            if (Number.isNaN(pre) || Number.isNaN(post)) return null;
+
+            const activeFormula = formulaStr !== null ? formulaStr : getSheetFormula(activeTabId);
+            try {
+                return evaluateFormula(activeFormula, pre, post, maxScore, rowNumber);
+            } catch (_) {
+                return null;
+            }
+        }
+
+        // تنسيق النسبة المئوية
+        function formatPercentage(decimalVal) {
+            if (decimalVal === null || decimalVal === undefined || Number.isNaN(decimalVal)) {
+                return '';
+            }
+            return `${(decimalVal * 100).toFixed(2)}%`;
+        }
+
+        // تنسيق شارة نسبة التحسن
+        function renderImprovementBadge(decimalVal) {
+            if (decimalVal === null || decimalVal === undefined || Number.isNaN(decimalVal)) {
+                return '<span class="text-slate-300 font-normal select-none">—</span>';
+            }
+
+            const formatted = formatPercentage(decimalVal);
+            if (decimalVal > 0) {
+                return `<span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200/80" dir="ltr">+${formatted}</span>`;
+            }
+            if (decimalVal < 0) {
+                return `<span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-rose-100 text-rose-800 border border-rose-200/80" dir="ltr">${formatted}</span>`;
+            }
+            return `<span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200" dir="ltr">${formatted}</span>`;
+        }
+
+        // رسم أزرار التبويبات
+        function renderTabs() {
+            const container = document.getElementById('tabsContainer');
+            container.innerHTML = '';
+
+            SHEETS_CONFIG.forEach(cfg => {
+                const isActive = cfg.id === activeTabId;
+                const currentMax = getSheetMaxScore(cfg.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => switchTab(cfg.id);
+
+                btn.className = isActive
+                    ? 'whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-l from-red-800 via-red-700 to-rose-600 text-white shadow-md ring-2 ring-rose-300/80 transition-all cursor-pointer flex items-center gap-2'
+                    : 'whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 bg-white hover:bg-rose-50 hover:text-red-800 border border-rose-200/70 transition-all cursor-pointer flex items-center gap-2';
+
+                btn.innerHTML = `
+                    <span>${cfg.tabName}</span>
+                    <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md ${isActive ? 'bg-rose-950/60 text-rose-100' : 'bg-rose-50 text-red-800'}">${currentMax}</span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // تبديل التبويب النشط
+        function switchTab(tabId) {
+            activeTabId = tabId;
+            renderTabs();
+            renderActiveSheet();
+        }
+
+        // تحديث واجهة الدرجة القصوى والمعادلة
+        function syncControlsUI() {
+            const maxScore = getSheetMaxScore(activeTabId);
+            const formula = getSheetFormula(activeTabId);
+
+            document.getElementById('maxScoreInput').value = maxScore;
+            document.getElementById('maxScoreBadgeValue').textContent = maxScore;
+            document.getElementById('formulaHintMax').textContent = maxScore;
+
+            const formulaInput = document.getElementById('formulaInput');
+            const errorBox = document.getElementById('formulaErrorMsg');
+            formulaInput.value = formula;
+            formulaInput.placeholder = `=(D2-C2)/(${maxScore}-C2)`;
+            formulaInput.classList.remove('border-rose-500', 'bg-rose-50/40');
+            formulaInput.classList.add('border-slate-300');
+            errorBox.classList.add('hidden');
+            errorBox.textContent = '';
+        }
+
+        // تعديل الدرجة القصوى
+        function handleMaxScoreChange(inputEl) {
+            const val = parseFloat(inputEl.value);
+            if (Number.isNaN(val) || val <= 0) return;
+
+            const prevMax = getSheetMaxScore(activeTabId);
+            appData[activeTabId].maxScore = val;
+
+            const currentFormula = getSheetFormula(activeTabId);
+            const escapedPrev = String(prevMax).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            appData[activeTabId].formula = currentFormula.replace(new RegExp(`\\b${escapedPrev}\\b`, 'g'), String(val));
+
+            saveState();
+            syncControlsUI();
+            renderTabs();
+            refreshAllTableCalculations();
+        }
+
+        // تعديل المعادلة
+        function handleFormulaChange(inputEl) {
+            const maxScore = getSheetMaxScore(activeTabId);
+            const cleanedFormula = inputEl.value.replace(/\bMAX\b/gi, String(maxScore));
+            if (inputEl.value !== cleanedFormula) {
+                inputEl.value = cleanedFormula;
+            }
+
+            const errorBox = document.getElementById('formulaErrorMsg');
+            try {
+                evaluateFormula(cleanedFormula, 5, 8, maxScore);
+                errorBox.classList.add('hidden');
+                errorBox.textContent = '';
+                inputEl.classList.remove('border-rose-500', 'bg-rose-50/40');
+                inputEl.classList.add('border-slate-300');
+
+                appData[activeTabId].formula = cleanedFormula.trim() || `=(D2-C2)/(${maxScore}-C2)`;
+                saveState();
+                refreshAllTableCalculations();
+            } catch (_) {
+                errorBox.textContent = `تنبيه: صيغة المعادلة غير مكتملة أو غير صحيحة. مثال: =(D2-C2)/(${maxScore}-C2)`;
+                errorBox.classList.remove('hidden');
+                inputEl.classList.remove('border-slate-300');
+                inputEl.classList.add('border-rose-500', 'bg-rose-50/40');
+            }
+        }
+
+        // استعادة المعادلة الافتراضية للنشاط
+        function resetFormulaToDefault() {
+            const maxScore = getSheetMaxScore(activeTabId);
+            appData[activeTabId].formula = `=(D2-C2)/(${maxScore}-C2)`;
+            saveState();
+            syncControlsUI();
+            refreshAllTableCalculations();
+            showToast('تمت استعادة المعادلة الافتراضية', 'success');
+        }
+
+        // تحديث جميع صفوف الجدول
+        function refreshAllTableCalculations() {
+            const maxScore = getSheetMaxScore(activeTabId);
+            const formula = getSheetFormula(activeTabId);
+            const tbody = document.getElementById('tableBody');
+            const rows = appData[activeTabId].rows;
+
+            rows.forEach((row, index) => {
+                const tr = tbody.children[index];
+                if (tr) {
+                    tr.querySelectorAll('input[type="number"]').forEach(inp => {
+                        inp.max = maxScore;
+                        inp.placeholder = `0 - ${maxScore}`;
+                    });
+                }
+
+                const impDecimal = calculateImprovement(row.pre, row.post, maxScore, formula, index + 2);
+                const impCell = document.getElementById(`imp-cell-${index}`);
+                if (impCell) {
+                    impCell.innerHTML = renderImprovementBadge(impDecimal);
+                }
+            });
+
+            recalculateTotals();
+        }
+
+        // حماية النصوص من رموز HTML
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // رسم النشاط الحالي بالكامل
+        function renderActiveSheet() {
+            syncControlsUI();
+
+            const sheetState = appData[activeTabId];
+            const maxScore = getSheetMaxScore(activeTabId);
+            const formula = getSheetFormula(activeTabId);
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            sheetState.rows.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = index % 2 === 0
+                    ? 'bg-white hover:bg-rose-50/40 transition-colors'
+                    : 'bg-slate-50/60 hover:bg-rose-50/40 transition-colors';
+
+                const impDecimal = calculateImprovement(row.pre, row.post, maxScore, formula, index + 2);
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-2 sm:px-3 border-l border-slate-200/80 font-extrabold text-primary-900 bg-slate-100/60">${index + 1}</td>
+                    <td class="py-2 px-2 sm:px-3 border-l border-slate-200/80">
+                        <input type="text"
+                               value="${escapeHtml(row.name)}"
+                               oninput="updateRowField(${index}, 'name', this.value)"
+                               placeholder="الاسم أو الرمز..."
+                               class="score-input w-full text-right bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200/70 focus:border-primary-500 rounded-lg px-2.5 sm:px-3 py-2 sm:py-1.5 text-sm font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all">
+                    </td>
+                    <td class="py-2 px-2 sm:px-3 border-l border-slate-200/80">
+                        <input type="number"
+                               inputmode="decimal"
+                               step="any"
+                               min="0"
+                               max="${maxScore}"
+                               value="${row.pre}"
+                               oninput="handleScoreInput(${index}, 'pre', this)"
+                               placeholder="0 - ${maxScore}"
+                               class="score-input w-full text-center font-bold bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200/70 focus:border-primary-500 rounded-lg px-2 sm:px-2.5 py-2 sm:py-1.5 text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all">
+                    </td>
+                    <td class="py-2 px-2 sm:px-3 border-l border-slate-200/80">
+                        <input type="number"
+                               inputmode="decimal"
+                               step="any"
+                               min="0"
+                               max="${maxScore}"
+                               value="${row.post}"
+                               oninput="handleScoreInput(${index}, 'post', this)"
+                               placeholder="0 - ${maxScore}"
+                               class="score-input w-full text-center font-bold bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200/70 focus:border-primary-500 rounded-lg px-2 sm:px-2.5 py-2 sm:py-1.5 text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all">
+                    </td>
+                    <td id="imp-cell-${index}" class="py-2.5 px-2 sm:px-3 border-l border-slate-200/80">
+                        ${renderImprovementBadge(impDecimal)}
+                    </td>
+                    <td class="py-2 px-1.5 sm:px-2 no-print">
+                        <button type="button" onclick="deleteSpecificRow(${index})" title="حذف هذا الصف" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 p-2 sm:p-1.5 rounded-lg transition-all cursor-pointer touch-manipulation">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            recalculateTotals();
+        }
+
+        // إدخال الدرجات مع التحقق من الحدود
+        function handleScoreInput(rowIndex, field, inputEl) {
+            const maxScore = getSheetMaxScore(activeTabId);
+            const rawVal = inputEl.value;
+
+            if (rawVal === '') {
+                appData[activeTabId].rows[rowIndex][field] = '';
+            } else {
+                let numVal = parseFloat(rawVal);
+                if (numVal < 0) {
+                    numVal = 0;
+                    inputEl.value = 0;
+                    showToast('لا يمكن إدخال درجة أقل من 0', 'warning');
+                } else if (numVal > maxScore) {
+                    numVal = maxScore;
+                    inputEl.value = maxScore;
+                    showToast(`الدرجة القصوى لهذا النشاط هي (${maxScore})`, 'warning');
+                }
+                appData[activeTabId].rows[rowIndex][field] = numVal;
+            }
+
+            const row = appData[activeTabId].rows[rowIndex];
+            const impDecimal = calculateImprovement(row.pre, row.post, maxScore, null, rowIndex + 2);
+            const impCell = document.getElementById(`imp-cell-${rowIndex}`);
+            if (impCell) {
+                impCell.innerHTML = renderImprovementBadge(impDecimal);
+            }
+
+            recalculateTotals();
+            saveState();
+        }
+
+        // تحديث الاسم أو الرمز
+        function updateRowField(rowIndex, field, value) {
+            appData[activeTabId].rows[rowIndex][field] = value;
+            saveState();
+        }
+
+        // حساب المجاميع والمتوسط العام
+        function recalculateTotals() {
+            const maxScore = getSheetMaxScore(activeTabId);
+            const rows = appData[activeTabId].rows;
+
+            let sumPre = 0;
+            let sumPost = 0;
+            let sumImprovement = 0;
+            let validCount = 0;
+
+            rows.forEach((row, idx) => {
+                const preNum = parseFloat(row.pre);
+                const postNum = parseFloat(row.post);
+                if (row.pre !== '' && !Number.isNaN(preNum)) sumPre += preNum;
+                if (row.post !== '' && !Number.isNaN(postNum)) sumPost += postNum;
+
+                const imp = calculateImprovement(row.pre, row.post, maxScore, null, idx + 2);
+                if (imp !== null && !Number.isNaN(imp)) {
+                    sumImprovement += imp;
+                    validCount++;
+                }
+            });
+
+            const formatNum = (n) => Number.isInteger(n) ? n : parseFloat(n.toFixed(2));
+            document.getElementById('totalPreCell').textContent = formatNum(sumPre);
+            document.getElementById('totalPostCell').textContent = formatNum(sumPost);
+
+            const avgCell = document.getElementById('avgImprovementCell');
+            avgCell.textContent = validCount > 0 ? formatPercentage(sumImprovement / validCount) : '—';
+
+            document.getElementById('completedCountBadge').textContent = `${validCount} / ${rows.length}`;
+        }
+
+        // إضافة صف جديد
+        function addRow() {
+            appData[activeTabId].rows.push({ name: '', pre: '', post: '' });
+            saveState();
+            renderActiveSheet();
+        }
+
+        // حذف صف محدد
+        function deleteSpecificRow(index) {
+            const rows = appData[activeTabId].rows;
+            if (rows.length <= 1) {
+                showToast('يجب أن يبقى صف واحد على الأقل', 'warning');
+                return;
+            }
+            rows.splice(index, 1);
+            saveState();
+            renderActiveSheet();
+        }
+
+        // نافذة تأكيد مسح النشاط الحالي
+        function openResetModal() {
+            const cfg = SHEETS_CONFIG.find(c => c.id === activeTabId);
+            document.getElementById('resetSheetName').textContent = `"${cfg.tabName}"`;
+            const modal = document.getElementById('resetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetCurrentSheet() {
+            const cfg = SHEETS_CONFIG.find(c => c.id === activeTabId);
+            appData[activeTabId] = createDefaultSheetData(cfg);
+            saveState();
+            renderTabs();
+            renderActiveSheet();
+            closeResetModal();
+            showToast('تم مسح بيانات النشاط بنجاح', 'success');
+        }
+
+        // نافذة تأكيد إعادة الوضع الافتراضي الشامل
+        function openFactoryResetModal() {
+            const modal = document.getElementById('factoryResetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeFactoryResetModal() {
+            const modal = document.getElementById('factoryResetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmFactoryReset() {
+            localStorage.removeItem(STORAGE_KEY);
+            appData = {};
+            SHEETS_CONFIG.forEach(cfg => {
+                appData[cfg.id] = createDefaultSheetData(cfg);
+            });
+            activeTabId = SHEETS_CONFIG[0].id;
+            saveState();
+            renderTabs();
+            renderActiveSheet();
+            closeFactoryResetModal();
+            showToast('تمت إعادة جميع الأنشطة إلى الوضع الافتراضي', 'success');
+        }
+
+        // بدء التشغيل
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderTabs();
+            renderActiveSheet();
+        });
+    </script>
+</body>
+</html>
